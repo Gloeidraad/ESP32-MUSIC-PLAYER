@@ -21,23 +21,23 @@
  * @copyright GPLv3
  */
 
+/**
+ * @defgroup codecs Codecs
+ * @brief Custom decoders (A2DP Sink) and encoders (A2DP Source) that support
+ * additional codecs (e.g. AAC) with the help of the AudioTools library
+ */
+
 #pragma once
 
 // Compile only for ESP32
-#include "sdkconfig.h"
-#if defined(CONFIG_IDF_TARGET_ESP32) 
-#  define IS_VALID_PLATFORM true
-#elif defined(CONFIG_IDF_TARGET_ESP32S31)
-#  define IS_VALID_PLATFORM true
-#else
+#include "config.h"
+#if !IS_VALID_PLATFORM && !defined(A2DP_SDKCONFIG_ERROR)
 #  error "Please read the ESP32-A2DP Wiki about the supported Platforms!"
-#  define IS_VALID_PLATFORM false
 #endif
 
 // Continue only for ESP32
 #if IS_VALID_PLATFORM
 
-#include "config.h"
 // If you use #include "I2S.h" the i2s functionality is hidden in a namespace
 // this hack prevents any error messages
 #ifdef _I2S_H_INCLUDED
@@ -85,8 +85,14 @@ using namespace esp_i2s;
 
 // Memory management ESP32 Core 3.3.7 and later: 
 // https://github.com/espressif/arduino-esp32/issues/12371
-#if __has_include("esp32-hal-bt-mem.h") 
-#include "esp32-hal-bt-mem.h" 
+#if __has_include("esp32-hal-bt-mem.h")
+#include "esp32-hal-bt-mem.h"
+#endif
+
+// Memory management ESP32 Core 4.0.0 and later (IDF 6): Classic Bluetooth
+// memory is released at startup unless its use is declared
+#if __has_include("esp32-hal-alloc-bt-classic-mem.h")
+#include "esp32-hal-alloc-bt-classic-mem.h"
 #endif
 
 #ifdef ARDUINO_ARCH_ESP32

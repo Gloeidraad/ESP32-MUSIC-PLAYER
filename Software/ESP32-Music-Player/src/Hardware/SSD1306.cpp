@@ -98,6 +98,7 @@
 // Helper functions
 //=======================================================
 
+#if OLED_USE_BUFFER
 void * ssd1306_class::ssd1306_malloc(size_t size) { // Try to alloc in PSRAM if possible
   void * ptr;
   const char *s;
@@ -127,7 +128,7 @@ void * ssd1306_class::ssd1306_calloc(size_t n, size_t size) { // Try to alloc in
   Serial.printf("ssd1306_calloc %s: ptr=%lx, n=%d, size=%d, bytes=%d\n", s, ptr, n, size, n*size);
   return ptr;  
 }
-
+#endif
 // Some shorthand helper functions for font list
 
 inline const uint8_t * GET_FONT_DATA(const font_t * f, uint8_t c) {
@@ -171,107 +172,159 @@ inline uint8_t GET_FONT_CHAR_WIDTH(const font_t * f, uint8_t c) {
     PIN_CLR(sck); if((c) & 0x01) PIN_SET(mosi); else PIN_CLR(mosi); PIN_SET(sck)
 
 // Some fonts have a limited "code page 437" extended character set. However, track titles 
-// and web radio information use often UTF-8 coding. These tables allow for a limited
-// conversion from UTF-8 to CP437. It covers all UTF-8 codes U+00C0 through U+00FF, and
-// some codes in the UTF-8 codes U+00A0 through U+00BF range.
+// and web radio information use often UTF-8 or  ISO 8859-1 (ANSI) coding. This table
+// allows for a limited conversion from ANSI or UTF-8 to CP437. It covers all UTF-8 codes
+// U+00C0 through U+00FF, and some codes in the UTF-8 codes U+00A0 through U+00BF range.
 // For a list of UTF-8 characters, see: https://www.utf8-chartable.de/
 // or: https://www.fileformat.info/info/charset/UTF-8/list.htm
+// Decoder at https://software.hixie.ch/utilities/cgi/unicode-decoder/utf8-decoder
 
-typedef struct { uint16_t utf8; uint8_t cp437; } utf8_lookup_table_t;
+// Remark: Characters not in CP 437 are repaced with unaccented base characters
 
-// Remark: Characters not in CP 437 are repaced with unaccented base character
-const uint8_t utf8_C380_C3BF_table[] =  {
-  0x9F, // À   LATIN CAPITAL LETTER A WITH GRAVE (U+00C0)   c380
-  0x9E, // Á   LATIN CAPITAL LETTER A WITH ACUTE (U+00C1)   c381
-  'A',  // Â   LATIN CAPITAL LETTER A WITH CIRCUMFLEX (U+00C2)   c382
-  'A',  // Ã   LATIN CAPITAL LETTER A WITH TILDE (U+00C3)   c383
-  0x8E, // Ä   LATIN CAPITAL LETTER A WITH DIAERESIS (U+00C4)   c384
-  0x8F, // Å   LATIN CAPITAL LETTER A WITH RING ABOVE (U+00C5)   c385
-  0x92, // Æ   LATIN CAPITAL LETTER AE (U+00C6)   c386
-  0x80, // Ç   LATIN CAPITAL LETTER C WITH CEDILLA (U+00C7)   c387
-  'E',  // È   LATIN CAPITAL LETTER E WITH GRAVE (U+00C8)   c388
-  0x90, // É   LATIN CAPITAL LETTER E WITH ACUTE (U+00C9)   c389
-  'E',  // Ê   LATIN CAPITAL LETTER E WITH CIRCUMFLEX (U+00CA)   c38a
-  'E',  // Ë   LATIN CAPITAL LETTER E WITH DIAERESIS (U+00CB)   c38b
-  'I',  // Ì   LATIN CAPITAL LETTER I WITH GRAVE (U+00CC)   c38c
-  'I',  // Í   LATIN CAPITAL LETTER I WITH ACUTE (U+00CD)   c38d
-  'I',  // Î   LATIN CAPITAL LETTER I WITH CIRCUMFLEX (U+00CE)   c38e
-  'I',  // Ï   LATIN CAPITAL LETTER I WITH DIAERESIS (U+00CF)   c38f
-  'D',  // Ð   LATIN CAPITAL LETTER ETH (U+00D0)   c390
-  0xA5, // Ñ   LATIN CAPITAL LETTER N WITH TILDE (U+00D1)   c391
-  'O',  // Ò   LATIN CAPITAL LETTER O WITH GRAVE (U+00D2)   c392
-  'O',  // Ó   LATIN CAPITAL LETTER O WITH ACUTE (U+00D3)   c393
-  'O',  // Ô   LATIN CAPITAL LETTER O WITH CIRCUMFLEX (U+00D4)   c394
-  'O',  // Õ   LATIN CAPITAL LETTER O WITH TILDE (U+00D5)   c395
-  0x89, // Ö   LATIN CAPITAL LETTER O WITH DIAERESIS (U+00D6)   c396
-  'x',  // ×   MULTIPLICATION SIGN (U+00D7)   c397
-  0x9D, // Ø   LATIN CAPITAL LETTER O WITH STROKE (U+00D8)   c398
-  'U',  // Ù   LATIN CAPITAL LETTER U WITH GRAVE (U+00D9)   c399
-  'U',  // Ú   LATIN CAPITAL LETTER U WITH ACUTE (U+00DA)   c39a
-  'U',  // Û   LATIN CAPITAL LETTER U WITH CIRCUMFLEX (U+00DB)   c39b
-  0x9A, // Ü   LATIN CAPITAL LETTER U WITH DIAERESIS (U+00DC)   c39c
-  'Y',  // Ý   LATIN CAPITAL LETTER Y WITH ACUTE (U+00DD)   c39d
-  'D',  // Þ   LATIN CAPITAL LETTER THORN (U+00DE)   c39e
-  'B',  // ß   LATIN SMALL LETTER SHARP S (U+00DF)   c39f
-  0x85, // à   LATIN SMALL LETTER A WITH GRAVE (U+00E0)   c3a0
-  0xA0, // á   LATIN SMALL LETTER A WITH ACUTE (U+00E1)   c3a1
-  0x83, // â   LATIN SMALL LETTER A WITH CIRCUMFLEX (U+00E2)   c3a2
-  'a',  // ã   LATIN SMALL LETTER A WITH TILDE (U+00E3)   c3a3
-  0x84, // ä   LATIN SMALL LETTER A WITH DIAERESIS (U+00E4)   c3a4
-  0x86, // å   LATIN SMALL LETTER A WITH RING ABOVE (U+00E5)   c3a5
-  0x91, // æ   LATIN SMALL LETTER AE (U+00E6)   c3a6
-  0x87, // ç   LATIN SMALL LETTER C WITH CEDILLA (U+00E7)   c3a7
-  0x8A, // è   LATIN SMALL LETTER E WITH GRAVE (U+00E8)   c3a8
-  'e',  // é   LATIN SMALL LETTER E WITH ACUTE (U+00E9)   c3a9
-  0x88, // ê   LATIN SMALL LETTER E WITH CIRCUMFLEX (U+00EA)   c3aa
-  0x89, // ë   LATIN SMALL LETTER E WITH DIAERESIS (U+00EB)   c3ab
-  0x8D, // ì   LATIN SMALL LETTER I WITH GRAVE (U+00EC)   c3ac
-  0xA1, // í   LATIN SMALL LETTER I WITH ACUTE (U+00ED)   c3ad
-  0x8C, // î   LATIN SMALL LETTER I WITH CIRCUMFLEX (U+00EE)   c3ae
-  0x8B, // ï   LATIN SMALL LETTER I WITH DIAERESIS (U+00EF)   c3af
-  'd',  // ð   LATIN SMALL LETTER ETH (U+00F0)   c3b0
-  0xA4, // ñ   LATIN SMALL LETTER N WITH TILDE (U+00F1)   c3b1
-  0x95, // ò   LATIN SMALL LETTER O WITH GRAVE (U+00F2)   c3b2
-  0xA2, // ó   LATIN SMALL LETTER O WITH ACUTE (U+00F3)   c3b3
-  0x93, // ô   LATIN SMALL LETTER O WITH CIRCUMFLEX (U+00F4)   c3b4
-  'o',  // õ   LATIN SMALL LETTER O WITH TILDE (U+00F5)   c3b5
-  0x94, // ö   LATIN SMALL LETTER O WITH DIAERESIS (U+00F6)   c3b6
-  ' ',  // ÷   DIVISION SIGN (U+00F7)   c3b7
-  0x9B, // ø   LATIN SMALL LETTER O WITH STROKE (U+00F8)   c3b8
-  0x97, // ù   LATIN SMALL LETTER U WITH GRAVE (U+00F9)   c3b9
-  0xA3, // ú   LATIN SMALL LETTER U WITH ACUTE (U+00FA)   c3ba
-  0x96, // û   LATIN SMALL LETTER U WITH CIRCUMFLEX (U+00FB)   c3bb
-  0x81, // ü   LATIN SMALL LETTER U WITH DIAERESIS (U+00FC)   c3bc
-  'y',  // ý   LATIN SMALL LETTER Y WITH ACUTE (U+00FD)   c3bd
-  'p',  // þ   LATIN SMALL LETTER THORN (U+00FE)   c3be
-  0x98, // ÿ   LATIN SMALL LETTER Y WITH DIAERESIS (U+00FF)   c3bf
-};
-
-const utf8_lookup_table_t utf8_C2xx_lookup_table[] =  {
-  //0xC2A2, 0x9B, // ASCII 'cent'
-  0xC2A3, 0x9C, // ASCII 'pound'
-  //0xC2A5, 0x9D, // ASCII 'yen'
-  //0xC2A4, 0x9E, // ASCII 'peseta'
-  //0xC283, 0x9F, // ASCII 'florin'
-  0xC2AA, 0xA6, // ASCII 'a sup' feminine ordinal
-  0xC2BA, 0xA7, // ASCII 'o sup' masculine ordinal
-  0xC2B0, 0xA7, // ASCII 'o sup' or degrae
-  0xC2BF, 0xA8, // ASCII '? rev'
-  0xC2AC, 0xAA, // ASCII 'hook right'
-  0xC2BD, 0xAB, // ASCII '1/2'
-  0xC2BC, 0xAC, // ASCII '1/4'
-  0xC2a1, 0xAD, // ASCII '! rev'
-  0xC2ab, 0xAE, // ASCII '<<'
-  0xC2bb, 0xAF, // ASCII '>>'
+const uint8_t ANSI_to_CP437_lookup_table[128] =  {
+  'E',  // €    0x80    &euro;      Euro sign
+  ' ',  //      0x81                (Not used)
+  '\'', // ‚    0x82    &sbquo;     Single low-9 quotation mark
+  'f',  // ƒ    0x83    &fnof;      Latin small letter f with hook
+  '"',  // „    0x84    &bdquo;     Double low-9 quotation mark
+  '.',  // …    0x85    &hellip;    Horizontal ellipsis
+  '+',  // †    0x86    &dagger;    Dagger
+  '+',  // ‡    0x87    &Dagger;    Double dagger
+  '^',  // ˆ    0x88    &circ;      Modifier letter circumflex accent
+  ' ',  // ‰    0x89    &permil;    Per mille sign
+  ' ',  // Š    0x8A    &Scaron;    Latin capital letter S with caron
+  '<',  // ‹    0x8B    &lsaquo;    Single left-pointing angle quotation mark
+  0x99, // Œ    0x8C    &OElig;     Latin capital ligature OE
+  ' ',  //      0x8D                (Not used)
+  'Z',  // Ž    0x8E    &Zcaron;    Latin capital letter Z with caron
+  ' ',  //      0x8F                (Not used)
+  ' ',  //      0x90                (Not used)
+  '\'', // ‘    0x91    &lsquo;     Left single quotation mark
+  '\'', // ’    0x92    &rsquo;     Right single quotation mark
+  '"',  // “    0x93    &ldquo;     Left double quotation mark
+  '"',  // ”    0x94    &rdquo;     Right double quotation mark
+  'o',  // •    0x95    &bull;      Bullet
+  '-',  // –    0x96    &ndash;     En dash
+  '-',  // —    0x97    &mdash;     Em dash
+  ' ',  // ˜     0x98    &tilde;     Small tilde
+  ' ',  // ™    0x99    &trade;     Trade mark sign
+  'S',  // š    0x9A    &scaron;    Latin small letter s with caron
+  '>',  // ›    0x9B    &rsaquo;    Single right-pointing angle quotation mark
+  0x94, // œ    0x9C    &oelig;     Latin small ligature oe
+  ' ',  //      0x9D                (Not used)
+  'z',  // ž    0x9E    &zcaron;    Latin small letter z with caron
+  'Y',  // Ÿ    0x9F    &Yuml;      Latin capital letter Y with diaeresis
+  ' ',  //      0xA0    &nbsp;      No-break space
+  0xAD, // ¡    0xA1    &iexcl;     Inverted exclamation mark
+  'c',  // ¢    0xA2    &cent;      Cent sign
+  0x9C, // £    0xA3    &pound;     Pound sign
+  ' ',  // ¤    0xA4    &curren;    Currency sign
+  'Y',  // ¥    0xA5    &yen;       Yen sign
+  '|',  // ¦    0xA6    &brvbar;    Broken bar
+  ' ',  // §    0xA7    &sect;      Section sign
+  '.',  // ¨    0xA8    &DoubleDot; Diaeresis
+  'C',  // ©    0xA9    &copy;      Copyright sign
+  0xA6, // ª    0xAA    &ordf;      Feminine ordinal indicator
+  0xAE, // «    0xAB    &laquo;     Left-pointing double angle quotation mark
+  0xAA, // ¬    0xAC    &not;       Not sign
+  '-',  // ­    0xAD    &shy;       Soft hyphen
+  'R',  // ®    0xAE    &reg;       Registered sign
+  '-',  // ¯    0xAF    &macr;      Macron
+  0xA7, // °    0xB0    &deg;       Degree sign
+  '+',  // ±    0xB1    &plusmn;    Plus-minus sign
+  '2',  // ²    0xB2    &sup2;      Superscript two
+  '3',  // ³    0xB3    &sup3;      Superscript three
+  '\'', // ´    0xB4    &DiacriticalAcute;    Acute accent
+  'u',  // µ    0xB5    &micro;     Micro sign
+  'P',  // ¶    0xB6    &para;      Pilcrow sign
+  '.',  // ·    0xB7    &CenterDot; Middle dot
+  ',',  // ¸    0xB8    &Cedilla;   Cedilla
+  '1',  // ¹    0xB9    &sup1;      Superscript one
+  0xA7, // º    0xBA    &ordm;      Masculine ordinal indicator
+  0xAF, // »    0xBB    &raquo;     Right-pointing double angle quotation mark
+  0xAC, // ¼    0xBC    &frac14;    Vulgar fraction one quarter
+  0xAB, // ½    0xBD    &half;      Vulgar fraction one half
+  ' ',  // ¾    0xBE    &frac34;    Vulgar fraction three quarters
+  0xA8, // ¿    0xBF    &iquest;    Inverted question mark
+  
+  0x9F, // À    0xC0    &Agrave;    Latin capital letter A with grave
+  0x9E, // Á    0xC1    &Aacute;    Latin capital letter A with acute
+  'A',  // Â    0xC2    &Acirc;     Latin capital letter A with circumflex
+  'A',  // Ã    0xC3    &Atilde;    Latin capital letter A with tilde
+  0x8E, // Ä    0xC4    &Auml;      Latin capital letter A with diaeresis
+  0x8F, // Å    0xC5    &Aring;     Latin capital letter A with ring above
+  0x92, // Æ    0xC6    &AElig;     Latin capital letter AE
+  0x80, // Ç    0xC7    &Ccedil;    Latin capital letter C with cedilla
+  'E',  // È    0xC8    &Egrave;    Latin capital letter E with grave
+  0x90, // É    0xC9    &Eacute;    Latin capital letter E with acute
+  'E',  // Ê    0xCA    &Ecirc;     Latin capital letter E with circumflex
+  'E',  // Ë    0xCB    &Euml;      Latin capital letter E with diaeresis
+  'I',  // Ì    0xCC    &Igrave;    Latin capital letter I with grave
+  'I',  // Í    0xCD    &Iacute;    Latin capital letter I with acute
+  'I',  // Î    0xCE    &Icirc;     Latin capital letter I with circumflex
+  'I',  // Ï    0xCF    &Iuml;      Latin capital letter I with diaeresis
+  'D',  // Ð    0xD0    &ETH;       Latin capital letter Eth
+  0xA5, // Ñ    0xD1    &Ntilde;    Latin capital letter N with tilde
+  'O',  // Ò    0xD2    &Ograve;    Latin capital letter O with grave
+  'O',  // Ó    0xD3    &Oacute;    Latin capital letter O with acute
+  'O',  // Ô    0xD4    &Ocirc;     Latin capital letter O with circumflex
+  'O',  // Õ    0xD5    &Otilde;    Latin capital letter O with tilde
+  0x99, // Ö    0xD6    &Ouml;      Latin capital letter O with diaeresis
+  'x',  // ×    0xD7    &times;     Multiplication sign
+  0x9D, // Ø    0xD8    &Oslash;    Latin capital letter O with stroke
+  'U',  // Ù    0xD9    &Ugrave;    Latin capital letter U with grave
+  'U',  // Ú    0xDA    &Uacute;    Latin capital letter U with acute
+  'U',  // Û    0xDB    &Ucirc;     Latin capital letter U with circumflex
+  0x9A, // Ü    0xDC    &Uuml;      Latin capital letter U with diaeresis
+  'Y',  // Ý    0xDD    &Yacute;    Latin capital letter Y with acute
+  'D',  // Þ    0xDE    &THORN;     Latin capital letter Thorn
+  's',  // ß    0xDF    &szlig;     Latin small letter sharp s
+  
+  0x85,  // à   0xE0    &agrave;    Latin small letter a with grave
+  0xA0,  // á   0xE1    &aacute;    Latin small letter a with acute
+  0x83,  // â   0xE2    &acirc;     Latin small letter a with circumflex
+  'a',   // ã   0xE3    &atilde;    Latin small letter a with tilde
+  0x84,  // ä   0xE4    &auml;      Latin small letter a with diaeresis
+  0x86,  // å   0xE5    &aring;     Latin small letter a with ring above
+  0x91,  // æ   0xE6    &aelig;     Latin small letter ae
+  0x87,  // ç   0xE7    &ccedil;    Latin small letter c with cedilla
+  0x8A,  // è   0xE8    &egrave;    Latin small letter e with grave
+  0x82,  // é   0xE9    &eacute;    Latin small letter e with acute
+  0x88,  // ê   0xEA    &ecirc;     Latin small letter e with circumflex
+  0x89,  // ë   0xEB    &euml;      Latin small letter e with diaeresis
+  0x8D,  // ì   0xEC    &igrave;    Latin small letter i with grave
+  0xA1,  // í   0xED    &iacute;    Latin small letter i with acute
+  0x8C,  // î   0xEE    &icirc;     Latin small letter i with circumflex
+  0x8B,  // ï   0xEF    &iuml;      Latin small letter i with diaeresis
+  
+  'd',  // ð    0xF0    &eth;       Latin small letter eth
+  0xA4, // ñ    0xF1    &ntilde;    Latin small letter n with tilde
+  0x95, // ò    0xF2    &ograve;    Latin small letter o with grave
+  0xA2, // ó    0xF3    &oacute;    Latin small letter o with acute
+  0x93, // ô    0xF4    &ocirc;     Latin small letter o with circumflex
+  'o',  // õ    0xF5    &otilde;    Latin small letter o with tilde
+  0x94, // ö    0xF6    &ouml;      Latin small letter o with diaeresis
+  '/',  // ÷    0xF7    &divide;    Division sign
+  0x9B, // ø    0xF8    &oslash;    Latin small letter o with stroke
+  0x97, // ù    0xF9    &ugrave;    Latin small letter u with grave
+  0xA3, // ú    0xFA    &uacute;    Latin small letter u with acute
+  0x96, // û    0xFB    &ucirc;     Latin small letter u with circumflex
+  0x81, // ü    0xFC    &uuml;      Latin small letter u with diaeresis
+  'y',  // ý    0xFD    &yacute;    Latin small letter y with acute
+  'p',  // þ    0xFE    &thorn;     Latin small letter thorn
+  0x98  // ÿ    0xFF    &yuml;      Latin small letter y with diaeresis
 };
 
 static uint8_t UTF8toCP437(uint8_t prefix, uint8_t code) { // simple conversion with lookup tables
   uint16_t utf8 = ((uint16_t)prefix << 8) + code;
-  if(utf8 >= 0xC380 && utf8 <= 0xC3BF) {
-    return utf8_C380_C3BF_table[utf8 - 0xC380];
+  if(prefix == 0x81 && (code & 0x80)) { // Not UTF8, but used as ANSI escape code
+    return ANSI_to_CP437_lookup_table[code - 0x80];
   }
-  for(int i = 0; i < sizeof(utf8_C2xx_lookup_table) / sizeof(utf8_lookup_table_t); i++) {
-    if(utf8_C2xx_lookup_table[i].utf8 == utf8) return utf8_C2xx_lookup_table[i].cp437;
+  if(utf8 >= 0xC380 && utf8 <= 0xC3BF) {
+    return ANSI_to_CP437_lookup_table[utf8 - 0xC340];
+  }
+  if(utf8 >= 0xC280 && utf8 <= 0xC2BF) {
+    return ANSI_to_CP437_lookup_table[utf8 - 0xC280];
   }
   return 0;
 }
@@ -656,7 +709,7 @@ uint16_t ssd1306_class::StrLen(const char *str) {
   uint16_t len = 0;
   char c = *str++;
   while(c) {
-    if((c & 0xC0) == 0xC0) { // UTF-8 code
+    if(c == 0x81 || (c & 0xC0) == 0xC0) { // UTF-8 code or ANSI prefixed code
       c = UTF8toCP437(c, *str);
       if(c != 0) str++;
     }
@@ -673,10 +726,12 @@ uint16_t ssd1306_class::getValidStringLength(const char *str, font_id_t font_id)
   const font_t * font= &ssd1306_fonts[font_id];
   char c = *str++;
   while(c) {
-    if((c & 0xC0) == 0xC0) { // UTF-8 code
-      c = UTF8toCP437(c, *str);
-      if(c != 0) str++;
+    if(c == 0x81 || (c & 0xC0) == 0xC0) { // UTF-8 code or ANSI prefixed code
+      uint8_t cc = UTF8toCP437(c, *str);
+      if(cc != 0) { c = cc; str++; }
+      else c = ANSI_to_CP437_lookup_table[c - 0x80];
     }
+    else if(c & 0x80) { c = ANSI_to_CP437_lookup_table[c - 0x80]; }
     if(c >= font->first_char && c <= font->last_char && font->font_descriptor != NULL)
       cn += font->font_descriptor[c - font->first_char].cw;
     else
@@ -695,10 +750,12 @@ uint16_t ssd1306_class::getStringWidth(const char *str, font_id_t font_id) {
   const font_t * font= &ssd1306_fonts[font_id];
   char c = *str++;
   while(c) {
-    if((c & 0xC0) == 0xC0) { // UTF-8 code
-      c = UTF8toCP437(c, *str);
-      if(c != 0) str++;
+    if(c == 0x81 || (c & 0xC0) == 0xC0) { // UTF-8 code or ANSI prefixed code
+      uint8_t cc = UTF8toCP437(c, *str);
+      if(cc != 0) { c = cc; str++; }
+      else c = ANSI_to_CP437_lookup_table[c - 0x80];
     }
+    else if(c & 0x80) { c = ANSI_to_CP437_lookup_table[c - 0x80]; }
     if(c >= font->first_char && c <= font->last_char && font->font_descriptor != NULL)
       cn += font->font_descriptor[c - font->first_char].cw;
     else
@@ -790,10 +847,13 @@ void ssd1306_class::puts(const char *s, uint8_t n, font_id_t font) {
   stop_ticker(_y); // If a ticker is running on current line, stop it
   uint8_t c = *s++;
   while(n && c) {
-    if((c & 0xC0) == 0xC0) { // UTF-8 code
-      c = UTF8toCP437(c, *s);
-      if(c != 0) s++;
+    if(c == 0x81 || (c & 0xC0) == 0xC0) { // UTF-8 code or ANSI prefixed code
+      uint8_t cc = UTF8toCP437(c, *s);
+      if(cc != 0) { c = cc; s++; }
+      else c = ANSI_to_CP437_lookup_table[c - 0x80];
+
     }
+    else if(c & 0x80) { c = ANSI_to_CP437_lookup_table[c - 0x80]; }
     putch(c, font);
     c = *s++;
     n--;
@@ -904,11 +964,13 @@ void ssd1306_class::start_ticker(uint8_t id, uint8_t row_id, const char *s, font
     uint8_t * mem = TY.data;
     for(int i = 0; i < len;) { // fill the data with graphic text
       uint8_t c = s[i++];
-      if((c & 0xC0) == 0xC0) { // UTF-8 code
-        c = UTF8toCP437(c, s[i]);
-        if(c != 0) i++;
+      if(c == 0x81 || (c & 0xC0) == 0xC0) { // UTF-8 code or ANSI prefixed code
+        uint8_t cc = UTF8toCP437(c, s[i]);
+        if(cc != 0) { c = cc; i++; }
+        else c = ANSI_to_CP437_lookup_table[c - 0x80];
       }
-      //Serial.printf("%02X ", s[i]); // OMT: debug
+      else if(c & 0x80) { c = ANSI_to_CP437_lookup_table[c - 0x80]; }
+      //Serial.printf("%02X ", c); // OMT: debug
       cw = GET_FONT_CHAR_WIDTH(f,c);
       if(c >= f->first_char && c <= f->last_char)
         memcpy(mem, GET_FONT_DATA(f,c), cw);

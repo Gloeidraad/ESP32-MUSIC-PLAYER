@@ -99,6 +99,7 @@ class ssd1306_class {
       void clearbuffer(uint8_t v = 0) {}
       void display(bool force_all = false) {}
       void stop_ticker(uint8_t id, bool id_is_y = true) {}
+      uint8_t loop(bool tick) { return 0; }
     #endif
 
     class SoftSPI { 

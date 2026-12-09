@@ -55,7 +55,12 @@ static void print_title_hex() {
 
 static void print_wifi_info() {
   char s[64];
-  WiFi.printDiag(Serial);
+  //WiFi.printDiag(Serial); // This function also shows the passphrare, so we don't use it
+  Serial.print("Mode: "); Serial.println(WiFi.getMode());
+  Serial.print("Status: "); Serial.println(WiFi.status());
+  Serial.print("SSID: "); Serial.println(WiFi.SSID());
+  Serial.print("Channel: "); Serial.println(WiFi.channel());
+  Serial.print("IP: "); Serial.println(WiFi.localIP());
   sprintf(s, "WiFi TX level: %d (%d = %sdB)", WiFi.getTxPower(), Settings.GetWifiTxLevel(), Settings.GetWifiTxLevelDB());
   Serial.println(s);
 }
@@ -221,16 +226,25 @@ static void sd_play_next_track() {
   }
 }
 
+static void wr_disconnect() { // OMT: for debug only
+  WiFi.disconnect();
+}
+
 static void wr_connect(bool reconnect) {
   if(Settings.NV().SourceAF != SET_SOURCE_WEB_RADIO) return;
+  #if 1
+    WiFi.disconnect();
+    WiFi.setAutoReconnect(false); 
+  #else
   if(WiFi.status() == WL_CONNECTED)
     WiFi.disconnect();
+  #endif
   uint64_t timestamp_us = esp_timer_get_time();
   uint8_t  timeout = 25;
   Display.ShowHelpLine(reconnect ? DISPLAY_HELP_RECONNECT_WEBRADIO: DISPLAY_HELP_INITIALIZING_WEBRADIO, true);
   Display.Suspend();
   Serial.printf("Connecting to %s ", SsidSettings.GetSsid(Settings.NV().CurrentSsid), false);
-  WiFi.begin(SsidSettings.GetSsid(Settings.NV().CurrentSsid), SsidSettings.GetPassword(Settings.NV().CurrentSsid),1);
+  WiFi.begin(SsidSettings.GetSsid(Settings.NV().CurrentSsid), SsidSettings.GetPassword(Settings.NV().CurrentSsid)/*,1*/);
   while (WiFi.status() != WL_CONNECTED  && timeout > 0) {
     if( esp_timer_get_time() >= timestamp_us + 500000) {
       timestamp_us = esp_timer_get_time();
@@ -246,8 +260,10 @@ static void wr_connect(bool reconnect) {
   else {
     Serial.println(" CONNECTED");
     set_wifi_power(Settings.NV().WifiTxIndex, true);
+    WiFi.setAutoReconnect(true); // OMT: new
     Display.Resume();
-    Display.ShowHelpLine(Settings.NV().WebRadioTotalStations > 0 ? DISPLAY_HELP_PRESS_PLAY_TO_START : DISPLAY_HELP_NO_URLS_FOUND, true);
+    //Display.ShowHelpLine(Settings.NV().WebRadioTotalStations > 0 ? DISPLAY_HELP_PRESS_PLAY_TO_START : DISPLAY_HELP_NO_URLS_FOUND, true);
+    Display.ShowHelpLine(Settings.NV().WebRadioTotalStations > 0 ? DISPLAY_HELP_INITIALIZING_WEBRADIO : DISPLAY_HELP_NO_URLS_FOUND, true);
   }
 }
 
@@ -500,6 +516,7 @@ static const struct {
   { "ta",     "title-analyze"   , false }, // 23
   { "btx",  "bluetooth-tx-power", false }, // 24
   { "mem",    "memory-usage"    , false }, // 25
+  { "dis",    "disconnect-wifi" , false }, // 26
 };
 
 static void serial_command_help(void) {
@@ -558,7 +575,8 @@ static void parse_command(String &r) {
     case 22: play_prev();        break;
     case 23: print_title_hex();  break;
     case 24: print_bluetooth_info(); break;
-    case 25: PrintChipInfo(0xE);  /*Settings.V().CurrentTrackTime= 18 *3600;*/ break;
+    case 25: PrintChipInfo(0xE);  break;
+    case 26: wr_disconnect();     break;
     default: Serial.println("Unknown Command"); break;
   }
 }
@@ -574,7 +592,10 @@ void CommandHandlerClass::SerialCommand(String &r) { parse_command(r); }
 void CommandHandlerClass::SetWifiPower(int pwr, bool force) { set_wifi_power(pwr, force); }
 void CommandHandlerClass::SetBtPower(int pwr, bool force) { set_ble_tx_power(); }
 
-void CommandHandlerClass::WifiConnect(bool reconnect) { wr_connect(false); }
+void CommandHandlerClass::WifiConnect(bool reconnect, bool start_stream) { wr_connect(false); if(start_stream) wr_play_station(); }
+bool CommandHandlerClass::WifiConnected() { return WiFi.status() == WL_CONNECTED; }
+bool CommandHandlerClass::WifiPlay() { wr_play_station(); return true; }
+
 void CommandHandlerClass::CheckUpdateFromCallback()   { player_update(); }
 
 void CommandHandlerClass::GuiCommand(uint8_t key) {
@@ -594,7 +615,7 @@ void CommandHandlerClass::GuiCommand(uint8_t key) {
                                     break;
     //case GUI_RESULT_TIMEOUT           : break;
     case GUI_RESULT_NEW_AF_SOURCE     : change_player(Settings.GetCurrentSourceId(), Settings.V().NewSourceAF); break;
-    case GUI_RESULT_NEW_SSID          : wr_connect(true);/*Player.NewSsid();*/ break;
+    case GUI_RESULT_NEW_SSID          : wr_connect(true); wr_play_station(); break;
     case GUI_RESULT_NEW_WIFI_TX_LEVEL : SetWifiPower(Settings.NV().WifiTxIndex, true); break;
     case GUI_RESULT_NEW_BT_TX_LEVEL   : SetBtPower(Settings.NV().BtTxIndex, true); break;
     default: break;

@@ -145,8 +145,24 @@ static bool read_setup_from_eeprom() {
 //== Local: Housekeeping, fix things that might go wrong in time     ==//
 //=====================================================================//
 
-static void Housekeeping(void) {
- }
+static void Housekeeping(void) { // called every 4 seconds
+  static uint16_t hk_timer = 0;
+  if(Settings.NV().SourceAF == SET_SOURCE_WEB_RADIO) {
+    if(!CommandHandler.WifiConnected()) {
+      Display.ShowHelpLine(DISPLAY_HELP_WIFI_CONNECT_FAILED, true);
+      if(!(hk_timer++ & 7)) { // reconnect, if fails then retry every 32 seconds
+        Serial.println("[WiFi] Connection lost!, trying to reconnect...");
+        CommandHandler.WifiConnect(true, true);
+      }
+    }
+    else {
+      if(hk_timer !=0 ) { // Make sure the station starts after reconnect
+        CommandHandler.WifiPlay();
+      }
+      hk_timer = 0;
+    }
+  }
+}
 
 //=====================================================================//
 //== Main Set-up                                                     ==//

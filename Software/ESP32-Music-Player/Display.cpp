@@ -21,7 +21,7 @@
 
 D_STRING s_Help[] = {
   "",
-  "WiFi Connect failed!",
+  "WiFi Connection failed!",
   "WiFi Connected!",
   "Press \"Play\" to start",
   "Please Wait.....",
@@ -30,7 +30,7 @@ D_STRING s_Help[] = {
   "Card Failure",
   "No Tracks Found",
   "Cannot connect to Wifi network: ", 
-  "No Web Stations Found",                       
+  "No Web Stations Found",
 };
 
 static void SerialPrint(const char *s1, const char *s2) {

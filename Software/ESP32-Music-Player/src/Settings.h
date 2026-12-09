@@ -263,7 +263,7 @@ extern SsidSettingsClass SsidSettings;
 
 #define EEPROM_WEB_ADDRESS    (2 * 256)  // location of first entry
 #define EEPROM_WEB_LIST_SIZE  (EEPROM_SIZE - EEPROM_WEB_ADDRESS)
-#define EEPROM_WEB_NAME_SIZE  16  // Your personal station name
+#define EEPROM_WEB_NAME_SIZE  18  // Your personal station name
 #define EEPROM_WEB_URL_SIZE   256 // The web address of the station
 
 class web_station_t {

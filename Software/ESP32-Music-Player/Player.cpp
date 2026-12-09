@@ -232,6 +232,14 @@ void PlayerClass::Init() {
   switch(Settings.NV().SourceAF) {
     case PL_SD:               
     case PL_WR: audio.setPinout(PIN_I2S_BCK, PIN_I2S_WS, PIN_I2S_DOUT);
+                #if 0
+                audio.setVolumeCurve([](float t) {
+                  if (t <= 0.001f) return -60.0f; // Voorkom log10(0) fouten, zet direct op stil
+                  float db = 20.0f * log10f(t);
+                  if (db < -60.0f) return -60.0f; // Begrens de onderkant op -60dB
+                  return db;
+                });
+                #endif              
                 audio.setVolume(Settings.NV().Volume); 
                 audio.forceMono(Settings.NV().OutputFormat);
                 #if DAC_ID == DAC_ID_PT8211

@@ -276,6 +276,13 @@ static void MenuStationAdjust(int adj) {
   MenuValueAdjust(adj, 1, Settings.NV().WebRadioTotalStations, 1);
   UrlSettings.GetStation(menu_edit_val, web_station);
   Display.ShowMenuStrings(NULL, web_station.name, NULL);
+  #if 0
+    Serial.println(web_station.name);
+    for(int i = 0; ;) {
+      Serial.printf("%02X,", web_station.name[i++]);
+      if(web_station.name[i] == 0) break;
+    }
+  #endif
 }
 
 static int MenuStation(int function) {
