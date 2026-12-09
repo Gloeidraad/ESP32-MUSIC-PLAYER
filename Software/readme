@@ -1,12 +1,13 @@
-This sketch has been built with Arduino IDE 2.3.10 and ESP32 board package 3.3.10.
+This sketch has been built with Arduino IDE 2.3.11 and ESP32 board package 4.0.0. 
+(Note: 4.0.0. not fully tested, revert to ESP32 board package 3.3.10 if problems occur)
 
 It should be no problem to use a newer or older IDE version, however these instructions
-are for the 2.3.10 version. Please note that the sketch will not run when compiled with
-ESP32 board package 3.3.11 or higher, beacause of an IRAM overflow by 184 bytes.
+are for the 2.3.11 version. Please note that the sketch will not run when compiled with
+ESP32 board package 3.3.11, 3.3.12 or 3.3.13, beacause of an IRAM overflow by 184 bytes.
 
 Step 1: Download the Arduino IDE software from:
         https://www.arduino.cc/en/software
-        (Possibly seach the page for 2.3.10)
+        (Possibly seach the page for 2.3.11)
  
 Step 2: Open Arduino IDE and install the ESP32 packages:
         https://randomnerdtutorials.com/installing-the-esp32-board-in-arduino-ide-windows-instructions/
@@ -57,7 +58,7 @@ https://github.com/schreibfaul1/ESP32-audioI2S/
 https://github.com/pschatzmann/ESP32-A2DP
 https://github.com/mathertel/OneButton
 
-I included those used directories directly in the project. In the previous version
+I included those used directories directly in the project. In the first versions,
 the libraries were installed separately, but it appeared that using a newer or older
 versions of a library can lead to errors or unwanted behavior. Therefore, working
 versions are included in the project (in subdirectory “src”). Please take care if
